@@ -24,12 +24,16 @@ fi
 ROCM_MM=$(echo "$ROCM_LATEST" | cut -d'.' -f1-2)
 echo "Using ROCm version: $ROCM_LATEST (meta: amdrocm${ROCM_MM}-gfx1151)"
 
-# Setup new AMD ROCm repo
-mkdir -p /etc/apt/keyrings
-curl -fsSL https://stable.repo.amd.com/rocm/gpg/packages.gpg \
-    | gpg --batch --no-tty --dearmor -o /etc/apt/keyrings/amdrocm.gpg
-echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/amdrocm.gpg] https://stable.repo.amd.com/rocm/core/packages/ubuntu2404/ stable main" \
-    > /etc/apt/sources.list.d/amdrocm.list
+# Setup new AMD ROCm repo — skip if the base stage already configured it
+# (the runtime image is built on top of base, where setup-rocm.sh did this;
+# gpg --batch would otherwise refuse to overwrite the existing keyring).
+if [ ! -f /etc/apt/keyrings/amdrocm.gpg ]; then
+    mkdir -p /etc/apt/keyrings
+    curl -fsSL https://stable.repo.amd.com/rocm/gpg/packages.gpg \
+        | gpg --batch --no-tty --dearmor -o /etc/apt/keyrings/amdrocm.gpg
+    echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/amdrocm.gpg] https://stable.repo.amd.com/rocm/core/packages/ubuntu2404/ stable main" \
+        > /etc/apt/sources.list.d/amdrocm.list
+fi
 
 # Install the gfx1151 runtime metapackage
 apt-get update

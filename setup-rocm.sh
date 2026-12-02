@@ -35,6 +35,7 @@ echo "Using ROCm version: $ROCM_LATEST (meta: amdrocm-core-dev${ROCM_MM}-gfx1151
 
 # Setup new AMD ROCm repo
 mkdir -p /etc/apt/keyrings
+rm -f /etc/apt/keyrings/amdrocm.gpg
 curl -fsSL https://stable.repo.amd.com/rocm/gpg/packages.gpg \
     | gpg --batch --no-tty --dearmor -o /etc/apt/keyrings/amdrocm.gpg
 echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/amdrocm.gpg] https://stable.repo.amd.com/rocm/core/packages/ubuntu2404/ stable main" \
