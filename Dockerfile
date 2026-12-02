@@ -2,7 +2,7 @@ FROM ubuntu:24.04 AS deps
 
 ENV DEBIAN_FRONTEND=noninteractive
 
-# Common build deps + gpg/certs (remove rocm-cmake to avoid conflict with ROCm repo version)
+# Common build deps (gnupg/curl/ca-certificates needed by setup-rocm.sh)
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     cmake \
@@ -20,7 +20,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 FROM deps AS base
 
-# Detect and install ROCm from AMD repo
+# Detect latest ROCm (>= 10) and install the gfx1151 dev toolchain from the new AMD stable repo
 COPY setup-rocm.sh /setup-rocm.sh
 RUN chmod +x /setup-rocm.sh && /setup-rocm.sh
 
@@ -41,7 +41,7 @@ RUN cmake -B build -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE} -DGGML_HIP=ON -DLLAMA_
 
 FROM base AS runtime
 
-# Detect and install minimal ROCm for runtime
+# Install the gfx1151 ROCm runtime metapackage (same version as the build)
 COPY setup-rocm-runtime.sh /setup-rocm-runtime.sh
 RUN chmod +x /setup-rocm-runtime.sh && /setup-rocm-runtime.sh
 
