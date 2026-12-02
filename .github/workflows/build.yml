@@ -40,6 +40,7 @@ jobs:
         uses: docker/build-push-action@v5
         with:
           target: runtime
+          platforms: linux/amd64
           context: .
           push: true
           tags: |
@@ -77,6 +78,7 @@ jobs:
         uses: docker/build-push-action@v5
         with:
           target: vulkan-runtime
+          platforms: linux/amd64
           context: .
           push: true
           tags: |
