@@ -37,7 +37,10 @@ ENV LLAMA_HIPBLAS=ON \
     HSA_ENABLE_SIWA=0 \
     CMAKE_BUILD_TYPE=Release
 
-RUN cmake -B build -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE} -DGGML_HIP=ON -DLLAMA_HIPBLAS=${LLAMA_HIPBLAS} -DCMAKE_HIP_ARCHITECTURES=gfx1151 -DAMDGPU_TARGETS=gfx1151 -DGGML_NATIVE=ON -DGGML_HIP_GRAPHS=ON -DBLAS=ON -DLLAMA_BUILD=ON -DLLAMA_TESTS=OFF && cmake --build build --config Release -j$(nproc)
+# GGML_HIP_NO_VMM: HIP's virtual-memory manager is buggy on gfx1151 (can corrupt
+# allocations). It defaults ON upstream, but pin it explicitly so a future
+# default flip can't silently break this target.
+RUN cmake -B build -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE} -DGGML_HIP=ON -DLLAMA_HIPBLAS=${LLAMA_HIPBLAS} -DCMAKE_HIP_ARCHITECTURES=gfx1151 -DAMDGPU_TARGETS=gfx1151 -DGGML_NATIVE=ON -DGGML_HIP_GRAPHS=ON -DGGML_HIP_NO_VMM=ON -DBLAS=ON -DLLAMA_BUILD=ON -DLLAMA_TESTS=OFF && cmake --build build --config Release -j$(nproc)
 
 FROM base AS runtime
 
@@ -57,10 +60,18 @@ COPY --from=builder /opt/llama.cpp/build/bin/libmtmd.so* /usr/local/lib/
 
 RUN ldconfig
 
+# Route rocBLAS matmuls through hipBLASLt (ships tuned gfx1151 kernels).
+# The single biggest prompt-processing win on this hardware.
+ENV ROCBLAS_USE_HIPBLASLT=1
+
 EXPOSE 8080
 
 ENTRYPOINT ["/usr/local/bin/llama-server"]
-CMD ["--host", "0.0.0.0", "--port", "8080"]
+# Tuned defaults for the Ryzen AI Max+ 395 iGPU: full GPU offload, flash
+# attention (native MMA path on current master), and batch sizes that keep
+# the RDNA4 compute units fed. --no-mmap is NOT needed: upstream's iGPU-aware
+# load-mode auto already avoids mmap on unified-memory APUs.
+CMD ["--host", "0.0.0.0", "--port", "8080", "-ngl", "99", "-fa", "on", "-b", "2048", "-ub", "512"]
 
 # ==================== Vulkan ====================
 
